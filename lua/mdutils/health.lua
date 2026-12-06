@@ -30,6 +30,12 @@ function M.check()
     local fallback = "Opens with the system default app, without jumping to %s"
     check_software("PDF viewer", openAt.PDF_VIEWERS, fallback:format("the page"))
     check_software("Media player", openAt.MEDIA_PLAYERS, fallback:format("the timestamp"))
+
+    if vim.fn.executable("yt-dlp") == 1 then
+        h.ok("yt-dlp: found (video URLs in mpv/iina)")
+    else
+        h.warn("yt-dlp: not found", "mpv/iina need it to play video URLs (YouTube, Vimeo, ...)")
+    end
 end
 
 return M

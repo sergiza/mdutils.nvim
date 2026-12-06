@@ -17,12 +17,15 @@ Small personal plugin with utilities for working with Markdown in Neovim.
 
 - `:Mdutils headers`: Lists the buffer's Markdown headers in the quickfix list.
 
+- `:Mdutils playurl`: Plays the URL under the cursor (YouTube, etc.) in the media player, starting at `?t=` or a trailing timestamp.
+
 <details>
 <summary>More info</summary>
 
-- **PDF viewers** (first one found): `zathura`, `papers`, `evince`, `atril`, `xreader`, `okular`, `sioyek`. Otherwise the system default app, without jumping to the page.
-- **Media players** (first one found): `mpv`, `iina`, `vlc`. Otherwise the system default app, without jumping to the timestamp.
-- **Paths** are relative to the current file; `~` and `$VARS` are expanded, `%XX` escapes are decoded (`%20` → space).
-- `\#` escapes a literal `#` in a path: `[x](notes\#1.md#header)`.
+- Supported software:
+  - Media players: `mpv`, `iina`, `vlc`
+  - PDF viewers: `zathura`, `papers`, `evince`, `atril`, `xreader`, `okular`, `sioyek`
+  - None installed: opens with the system default app, ignoring timestamp/page
+- `~`, `$VARS` and `%20` are expanded
 
 </details>

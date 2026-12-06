@@ -36,6 +36,17 @@ local function find_software(list)
     end
 end
 
+-- Timestamp in a video URL as "HH:MM:SS", or nil.
+--   ?t=90 / ?t=90s / ?t=1h2m3s / #t=... / ?start=90
+function M.url_timestamp(url)
+    local t = url:match("[?&#]t=([%dhms]+)") or url:match("[?&]start=(%d+)")
+    if not t then return nil end
+    local secs = tonumber(t) or ((tonumber(t:match("(%d+)h")) or 0) * 3600
+        + (tonumber(t:match("(%d+)m")) or 0) * 60 + (tonumber(t:match("(%d+)s")) or 0))
+    if secs == 0 then return nil end
+    return ("%02d:%02d:%02d"):format(math.floor(secs / 3600), math.floor(secs % 3600 / 60), secs % 60)
+end
+
 -- CONVERTER: "HH:MM:SS" (or "MM:SS") -> seconds
 local function ts_to_seconds(ts)
     local h, m, s = ts:match("^(%d+):(%d+):(%d+)$")
