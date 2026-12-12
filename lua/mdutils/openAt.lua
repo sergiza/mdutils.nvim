@@ -57,12 +57,16 @@ local function ts_to_seconds(ts)
     return tonumber(h) * 3600 + tonumber(m) * 60 + tonumber(s)
 end
 
--- Run cmd detached, reporting non-zero exit codes not listed in ok_codes.
-local function spawn(cmd, ok_codes)
+-- Run cmd detached. Non-zero exit codes not listed in ok_codes call on_fail(code)
+-- if given, else are reported as errors.
+local function spawn(cmd, ok_codes, on_fail)
     vim.fn.jobstart(cmd, {
         detach = true,
         on_exit = function(_, code)
-            if code ~= 0 and not (ok_codes and ok_codes[code]) then
+            if code == 0 or (ok_codes and ok_codes[code]) then return end
+            if on_fail then
+                on_fail(code)
+            else
                 util.notify(vim.fs.basename(cmd[1]) .. " exited with code " .. code, vim.log.levels.ERROR)
             end
         end,
@@ -88,7 +92,8 @@ function M.open_pdf(resolved, page)
     spawn(cmd)
 end
 
-function M.open_media(resolved, ts)
+-- on_fail(code) is called instead of reporting an error if the player fails.
+function M.open_media(resolved, ts, on_fail)
     local player, ts_flag, wants_seconds = find_software(M.MEDIA_PLAYERS)
     if not player then
         util.system_open(resolved)
@@ -106,7 +111,7 @@ function M.open_media(resolved, ts)
     table.insert(cmd, resolved)
 
     util.notify(msg)
-    spawn(cmd, { [4] = true })  -- mpv exits 4 when quit via signal/window close
+    spawn(cmd, { [4] = true }, on_fail)  -- mpv exits 4 when quit via signal/window close
 end
 
 return M

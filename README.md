@@ -1,5 +1,5 @@
 # mdutils.nvim
-Small personal plugin with utilities for working with Markdown in Neovim. 
+Small utilities for working with Markdown in Neovim. 
 
 - `:Mdutils opener`: Opens the Markdown link (`[text](path)`) under the cursor. If the link is followed by a timestamp (audio/video) or a page number (PDF), it opens at that position.
 
