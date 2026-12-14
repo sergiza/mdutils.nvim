@@ -13,23 +13,80 @@ function M.is_text_file(path)
     return enc ~= "" and enc ~= "binary"
 end
 
--- Find every [label](link) on a line, with its column span.
+-- Iterate lnum, line over lines outside ``` / ~~~ code fences.
+function M.unfenced(lines)
+    local fence -- marker that opened the current fence, if inside one
+    local lnum = 0
+    return function()
+        while true do
+            lnum = lnum + 1
+            local line = lines[lnum]
+            if not line then return nil end
+            local marker = line:match("^%s*(```+)") or line:match("^%s*(~~~+)")
+            if marker then
+                if not fence then
+                    fence = marker
+                elseif marker:sub(1, 1) == fence:sub(1, 1) and #marker >= #fence then
+                    fence = nil
+                end
+            elseif not fence then
+                return lnum, line
+            end
+        end
+    end
+end
+
+-- Parse a reference definition line ("[ref]: target").
+-- Returns lowercased ref, target, column where the target ends; nil otherwise.
+--   [v2]: video.mp4          → "v2", "video.mp4"
+--   [v2]: <my video.mp4>     → "v2", "my video.mp4"
+function M.parse_ref(line)
+    local ref, b, rest = line:match("^ ? ? ?%[([^%]]+)%]:%s*()(.-)%s*$")
+    if not ref then return nil end
+    local target = rest:match("^<(.-)>")
+    local len = target and #target + 2
+    if not target then
+        target = rest:match("^%S+")
+        len = target and #target
+    end
+    if not target then return nil end
+    return ref:lower(), target, b + len - 1
+end
+
+-- Reference definitions in lines, outside code fences.
+-- Returns a table of ref → target; the first definition wins.
+function M.find_refs(lines)
+    local refs = {}
+    for _, line in M.unfenced(lines) do
+        local ref, target = M.parse_ref(line)
+        if ref and refs[ref] == nil then refs[ref] = target end
+    end
+    return refs
+end
+
+-- Find every [label](link) on a line, with its column span. With refs (from
+-- find_refs), also [label][ref] and [label][] whose ref is defined.
 -- Returns a list of { start, stop, label, link }
-function M.find_links(line)
+function M.find_links(line, refs)
     local links = {}
     local pos = 1
     while true do
         local b1, e1 = line:find("%b[]", pos)
         if not b1 then break end
-        -- the "(...)" must immediately follow the "]"
+        local label = line:sub(b1 + 1, e1 - 1)
+        -- the "(...)" or "[...]" must immediately follow the "]"
         local b2, e2 = line:find("^%b()", e1 + 1)
-        if b2 then
-            table.insert(links, {
-                start = b1,
-                stop  = e2,
-                label = line:sub(b1 + 1, e1 - 1),
-                link  = line:sub(b2 + 1, e2 - 1),
-            })
+        local link = b2 and line:sub(b2 + 1, e2 - 1)
+        if not b2 and refs then
+            b2, e2 = line:find("^%b[]", e1 + 1)
+            if b2 then
+                local ref = line:sub(b2 + 1, e2 - 1)
+                if ref == "" then ref = label end
+                link = refs[ref:lower()]
+            end
+        end
+        if link then
+            table.insert(links, { start = b1, stop = e2, label = label, link = link })
             pos = e2 + 1
         else
             pos = e1 + 1
@@ -39,8 +96,8 @@ function M.find_links(line)
 end
 
 -- Pick the link under the cursor column, falling back to the first link.
-function M.link_under_cursor(line, col)
-    local links = M.find_links(line)
+function M.link_under_cursor(line, col, refs)
+    local links = M.find_links(line, refs)
     for _, entry in ipairs(links) do
         if col >= entry.start and col <= entry.stop then
             return entry
@@ -49,12 +106,25 @@ function M.link_under_cursor(line, col)
     return links[1]
 end
 
+-- A reference definition on line lnum (outside code fences) as a link entry.
+local function ref_def_entry(lines, lnum)
+    local ref, target, stop = M.parse_ref(lines[lnum])
+    if not ref then return nil end
+    for l in M.unfenced(lines) do
+        if l == lnum then return { start = 1, stop = stop, label = ref, link = target } end
+        if l > lnum then return nil end
+    end
+end
+
 -- Link under the cursor on the current line, plus the line itself.
+-- A "[ref]: target" definition line counts as a link to its target.
 -- Returns nil when there is no (non-empty) link.
 function M.current_link()
-    local line = vim.api.nvim_get_current_line()
-    local col = vim.api.nvim_win_get_cursor(0)[2] + 1
-    local entry = M.link_under_cursor(line, col)
+    local lnum, col = unpack(vim.api.nvim_win_get_cursor(0))
+    local lines = vim.api.nvim_buf_get_lines(0, 0, -1, false)
+    local line = lines[lnum]
+    local entry = ref_def_entry(lines, lnum)
+        or M.link_under_cursor(line, col + 1, M.find_refs(lines))
     if not entry or entry.link == "" then
         -- M.notify("no markdown link on this line", vim.log.levels.WARN)
         return nil
@@ -89,21 +159,11 @@ end
 -- Returns a list of { lnum, level, text }, text without closing "#"s.
 function M.headers(lines)
     local headers = {}
-    local fence -- marker that opened the current fence, if inside one
-    for lnum, line in ipairs(lines) do
-        local marker = line:match("^%s*(```+)") or line:match("^%s*(~~~+)")
-        if marker then
-            if not fence then
-                fence = marker
-            elseif marker:sub(1, 1) == fence:sub(1, 1) and #marker >= #fence then
-                fence = nil
-            end
-        elseif not fence then
-            local hashes, text = line:match("^(#+)%s+(.-)%s*$")
-            if hashes and #hashes <= 6 then
-                text = text:gsub("%s+#+$", ""):gsub("^#+$", "")
-                table.insert(headers, { lnum = lnum, level = #hashes, text = text })
-            end
+    for lnum, line in M.unfenced(lines) do
+        local hashes, text = line:match("^(#+)%s+(.-)%s*$")
+        if hashes and #hashes <= 6 then
+            text = text:gsub("%s+#+$", ""):gsub("^#+$", "")
+            table.insert(headers, { lnum = lnum, level = #hashes, text = text })
         end
     end
     return headers

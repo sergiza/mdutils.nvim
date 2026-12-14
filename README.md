@@ -12,6 +12,7 @@ Small utilities for working with Markdown in Neovim.
   | File + header | `[x](file.md#header)` | opens the file at that header |
   | URL | `[x](https://...)` | opens in the browser |
   | Anything else | `[x](image.png)` | opens with system default app |
+  | Reference | `[x][vid] 00:01:23`, `[vid][]` | resolves `[vid]: path` defined anywhere in the file |
 
 - `:Mdutils todo`: Toggles checklist items status: `[ ] → [-] → [X] → [ ]`.
 
