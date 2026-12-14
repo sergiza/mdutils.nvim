@@ -18,6 +18,8 @@ Small utilities for working with Markdown in Neovim.
 
 - `:Mdutils headers`: Lists the buffer's Markdown headers in the quickfix list.
 
+- `:Mdutils toc`: Inserts a table of contents below the cursor: a list of links to the buffer's headers.
+
 - `:Mdutils playurl`: Plays the URL under the cursor (YouTube, etc.) in the media player, starting at `?t=` or a trailing timestamp.
 
 <details>

@@ -19,18 +19,13 @@ for _, ext in ipairs({
     M.media_extensions[ext] = true
 end
 
-local function slugify(text)
-    return text
-        :lower()
-        :gsub("%s+", "-")
-        :gsub("[^%w%-]", "")
-end
-
--- Jump to the first header whose slug matches the anchor.
+-- Jump to the header whose slug matches the anchor.
 function M.goto_header(anchor)
-    local want = slugify(anchor)
-    for _, h in ipairs(util.headers(vim.api.nvim_buf_get_lines(0, 0, -1, false))) do
-        if slugify(h.text) == want then
+    local want = util.slugify(anchor)
+    local headers = util.headers(vim.api.nvim_buf_get_lines(0, 0, -1, false))
+    for i, slug in ipairs(util.header_slugs(headers)) do
+        if slug == want then
+            local h = headers[i]
             vim.api.nvim_win_set_cursor(0, { h.lnum, 0 })
             vim.cmd("normal! zz")
             return

@@ -169,6 +169,32 @@ function M.headers(lines)
     return headers
 end
 
+-- GitHub-style anchor slug
+function M.slugify(text)
+    return (text:lower():gsub("[^%w%s%-_\128-\255]", ""):gsub("%s", "-"))
+end
+
+-- Unique slugs for headers: repeats get "-1", "-2", ...
+function M.header_slugs(headers)
+    local seen, slugs = {}, {}
+    for i, h in ipairs(headers) do
+        local base = M.slugify(h.text)
+        local slug, n = base, seen[base]
+        if n then
+            repeat
+                slug = base .. "-" .. n
+                n = n + 1
+            until not seen[slug]
+            seen[base] = n
+        else
+            seen[base] = 1
+        end
+        seen[slug] = seen[slug] or 1
+        slugs[i] = slug
+    end
+    return slugs
+end
+
 function M.notify(msg, level)
     vim.notify("Mdutils: " .. msg, level or vim.log.levels.INFO)
 end

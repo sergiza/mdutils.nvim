@@ -5,6 +5,7 @@ local COMMANDS = {
     opener     = "mdutils.opener",
     headers    = "mdutils.headers",
     playurl    = "mdutils.playurl",
+    toc        = "mdutils.toc",
 }
 
 function M.setup()
