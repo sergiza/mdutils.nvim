@@ -23,8 +23,7 @@ function M.run()
         return
     end
     local ts = openAt.parse_trailing_arg(after)
-    openAt.open_media(url, ts or openAt.url_timestamp(url), function(code)
-        util.notify(("player exited with code %d, opening with system default"):format(code))
+    openAt.open_media(url, ts or openAt.url_timestamp(url), function()
         util.system_open(url)
     end)
 end
